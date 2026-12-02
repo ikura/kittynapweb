@@ -79,14 +79,15 @@ function chooseInspection(ctx,legalBids,cost,baseline=null){
  if(ctx.knownFloater||ctx.bankrolls[ctx.playerIndex]<cost)return decline();
  const unseen=unknownCards(ctx);if(!unseen.length)return decline();new SplitMix64(ctx.seed).shuffle(unseen);
  const floaters=unseen.slice(0,normalizedConfig(ctx.configuration).skill==='expert'?12:5);baseline=baseline||chooseBid(ctx,legalBids);
- const baselineUtility=Math.max(0,...baseline.diagnostic.candidates.map(c=>c.utility)),person=normalizedConfig(ctx.configuration).personality,preference=cost*(person[4]*1.3-.8),without=legalBids.filter(b=>!b.usesFloater),analyses=[];
+ const bestUtility=rows=>rows.length?Math.max(...rows.map(c=>c.utility)):0;
+ const baselineUtility=bestUtility(baseline.diagnostic.candidates),person=normalizedConfig(ctx.configuration).personality,preference=cost*(person[4]*1.3-.8),without=legalBids.filter(b=>!b.usesFloater),analyses=[];
  for(const floater of floaters){
   const informed={...ctx,knownFloater:floater,bankrolls:ctx.bankrolls.slice(),kitty:ctx.kitty+cost};informed.bankrolls[ctx.playerIndex]-=cost;
   const screened=legalBids.some(b=>b.usesFloater)&&floaterScreen(floater,ctx.hand,legalBids)==='noStructuralGain';
   const worlds=sampleWorlds(informed,floater),decision=evaluateBids(informed,screened?without:legalBids,worlds);
   analyses.push({context:informed,worlds,decision,screened});
  }
- const value=()=>analyses.reduce((n,a)=>n+Math.max(0,...a.decision.diagnostic.candidates.map(c=>c.utility)),0)/Math.max(1,floaters.length)-cost;
+ const value=()=>analyses.reduce((n,a)=>n+bestUtility(a.decision.diagnostic.candidates),0)/Math.max(1,floaters.length)-cost;
  let net=value(),inspectUtility=net+preference,resumed=0;
  if(inspectUtility<=baselineUtility+1e-9)for(const a of analyses)if(a.screened){a.decision=evaluateBids(a.context,legalBids,a.worlds,a.decision.diagnostic.candidates);a.screened=false;resumed++}
  net=value();inspectUtility=net+preference;
