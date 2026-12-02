@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const KEY='kitty-nap-web.v2',BUILD_VERSION='6',names0=['You','Milo','Juniper','Pip','Clover'];
+const KEY='kitty-nap-web.v2',BUILD_VERSION='7',names0=['You','Milo','Juniper','Pip','Clover'];
 const SUITS=['clubs','diamonds','hearts','spades'],RANKS=[8,9,10,11,12,13,14];
 const SUIT_GLYPH={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},RANK_GLYPH={8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A'};
 const SUIT_LABEL={clubs:'clubs',diamonds:'diamonds',hearts:'hearts',spades:'spades'};
@@ -209,7 +209,14 @@ function statsModal(){const wins=handRecords.filter(r=>r.bidderIndex===0&&r.made
 function botModal(){const i=botRecordSeat,records=session.botRecords[i]||[],groups=new Map();records.forEach(r=>{if(!groups.has(r.bidTitle))groups.set(r.bidTitle,[]);groups.get(r.bidTitle).push(r)});const rows=[...groups.entries()].map(([title,rs])=>{const wins=rs.filter(r=>r.made).length;return`<div class="breakdown-row"><span>${esc(title)}</span><b>${wins}/${rs.length}</b><span>${pct(wins,rs.length)}%</span><strong>${signed(rs.reduce((n,r)=>n+r.bankrollDelta,0))}</strong></div>`}).join('');return `<div class="modal-backdrop"><section class="modal bot-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal-header"><div><div class="section-kicker">BOT RECORD</div><h2 id="modal-title">${esc(session.players[i].name)}</h2></div><button class="done-button" data-action="close-modal">Done</button></header><div class="modal-content"><p class="muted-note">Skill · ${esc(configs[i].skill[0].toUpperCase()+configs[i].skill.slice(1))}</p><section class="record-section"><div class="section-title"><div><span class="section-kicker">BID BREAKDOWN</span><h3>Success by contract</h3></div></div>${rows?`<div class="breakdown-list">${rows}</div>`:'<div class="empty-state">This bot has no completed contracts yet.</div>'}</section></div></section></div>`}
 function startNewFromSettings(){cancelBots();session=null;modal=null;screen='welcome';save();render()}
 function actionClick(action,el){switch(action){case'continue':session=store.session;screen='game';modal=null;render();pumpBots();break;case'start-game':configs=configs.map((c,i)=>({...c,name:c.name||names0[i]}));freshGame();break;case'stats':modal='stats';render();break;case'settings':modal='settings';cancelBots();render();break;case'close-modal':modal=null;render();if(screen==='game')pumpBots();break;case'inspect':if(inspect(0)){render();pumpBots()}break;case'discard-floater':replaceCard(0,session.floater);render();pumpBots();break;case'reveal':session.reveal=true;save();render();break;case'next-hand':nextHand();break;case'replenish':replenish();break;case'replace':replaceUnderfunded();break;case'new-title':startNewFromSettings();break;case'start-new-title':startNewFromSettings();break;case'exit-title':exitToTitle();break;case'toggle-recent':expandedRecent=!expandedRecent;render();break;case'clear-record':handRecords=[];save();render();break;case'reset-preset':{const i=+el.dataset.seat,c=configs[i];c.personality=[...PRESETS[c.basePreset].values];save();render();break}case'export-diagnostics':exportDiagnostics();break;case'bid-info':break;}}
-function onClick(e){if(modal&&!e.target.closest('.modal'))return;const target=e.target.closest('button,.seat[data-seat]');if(!target)return;if(target.disabled)return;
+function onClick(e){
+ if(modal){
+  const button=e.target.closest('.modal button[data-action]');
+  if(button&&!button.disabled)actionClick(button.dataset.action,button);
+  return;
+ }
+ const target=e.target.closest('button,.seat[data-seat]');
+ if(!target||target.disabled)return;
  if(target.dataset.action){actionClick(target.dataset.action,target);return}
  if(target.dataset.bid){if(screen!=='game'||session.phase!=='bidding'||session.currentBidder!==0)return;if(target.dataset.bid==='pass'){commitBid(0,newBid('pass'));return}const [kind,variant]=target.dataset.bid.split(':');commitBid(0,newBid(kind,variant==='with'));return}
  if(target.dataset.card){if(screen!=='game')return;const c=session.players[0].hand.find(x=>x.id===target.dataset.card);if(!c)return;if(session.phase==='discard'&&session.winningPlayer===0){replaceCard(0,c);render();pumpBots()}else if(session.phase==='playing'&&session.currentPlayer===0){if(!legalCards(0).some(x=>x.id===c.id)){session.message='You must follow suit when you can.';render();return}playCard(0,c);pumpBots()}return}
@@ -222,7 +229,7 @@ function animateTransfers(transfers){if(matchMedia('(prefers-reduced-motion: red
 function animateSettlement(winner,made,bid,before,kittyBefore){const pay=effectivePayment(bid),events=[];if(made){for(let i=0;i<5;i++)if(i!==winner){const amount=Math.min(pay,before[i]);if(amount)events.push({from:i,to:winner,amount})}if((bid.kind==='nap'||bid.kind==='napoleon')&&kittyBefore>0)events.push({from:null,to:winner,amount:kittyBefore});}else{const amount=Math.min(pay*4,before[winner]);if(amount)events.push({from:winner,to:null,amount})}if(events.length)animateTransfers(events)}
 function announce(text){announcer.textContent='';setTimeout(()=>announcer.textContent=text,10)}
 root.addEventListener('click',onClick);root.addEventListener('change',onSettingChange);root.addEventListener('input',onSettingInput);
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;render();pumpBots();return}if((e.key==='Enter'||e.key===' ')&&e.target?.matches?.('.seat[data-seat]')){e.preventDefault();if(+e.target.dataset.seat!==0){botRecordSeat=+e.target.dataset.seat;modal='bot-record';cancelBots();render()}}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;render();pumpBots();return}if(!modal&&(e.key==='Enter'||e.key===' ')&&e.target?.matches?.('.seat[data-seat]')){e.preventDefault();if(+e.target.dataset.seat!==0){botRecordSeat=+e.target.dataset.seat;modal='bot-record';cancelBots();render()}}});
 if(session){screen='welcome';store.session=session}else screen='welcome';render();
 window.KittyNapWeb={get session(){return session},get screen(){return screen},start:freshGame,sortHand,legalCards:()=>session?legalCards(0):[],botBidForHand:(hand,current=null,cfg={skill:'advanced',personality:[50,50,50,50,50]},kitty=0)=>chooseBotBidForHand(hand,current?newBid(current.kind,current.order%2===0):null,cfg,kitty),nextHand};
 })();
