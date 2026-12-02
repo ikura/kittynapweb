@@ -2,3 +2,27 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}.chip-flight{display:none}}
 
 .hand-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px}.hand-actions button{min-height:44px}.inspect-error{font-size:10px;color:#ff9c8f}.bid-info{font-size:17px}.seat{touch-action:manipulation}@media(max-width:420px){.bid-option>button:first-child{font-size:10px}.bid-option>button:first-child b{font-size:8px}.bankroll b{font-size:17px}}
+
+/* Card face and table tokens */
+.playing-card .suit{font-size:clamp(31px,9vw,46px)}
+.playing-card .corner-suit{font-size:13px}
+.small-wrap .playing-card .suit{font-size:20px}
+.small-wrap .playing-card .corner-suit{font-size:8px}
+.playing-card.trump-card{background:linear-gradient(135deg,#fffef7 0%,#fff5d7 30%,#f5d27a 65%,#dda53e 100%);border-color:#e9c064}
+.eye-mark{display:inline-block;margin-left:4px;font-family:system-ui,sans-serif;font-size:13px;line-height:1;letter-spacing:-4px;padding-right:4px;vertical-align:-1px}
+.pot-chip{width:40px;height:30px;background:none;box-shadow:none;overflow:visible}
+.chip-stack-icon{position:relative;display:block;width:38px;height:30px}
+.chip-stack-icon i{position:absolute;width:22px;height:22px;border:2px solid #a66d20;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff0ad 0 12%,#f5c257 42%,#c8872d 100%);box-shadow:inset 0 0 0 2px #f9d87b,0 2px 3px #0b1b16}
+.chip-stack-icon i:after{content:"";position:absolute;inset:5px;border:1px dashed #9a641f;border-radius:50%;opacity:.9}
+.chip-stack-icon i:nth-child(1){left:0;top:5px}
+.chip-stack-icon i:nth-child(2){left:8px;top:1px}
+.chip-stack-icon i:nth-child(3){left:16px;top:5px}
+.dealer-crown{left:4px;top:2px;width:24px;height:24px;font-size:0;display:block}
+.dealer-deck{position:absolute;inset:1px 3px 2px 1px}
+.dealer-deck i{position:absolute;left:4px;top:1px;width:13px;height:18px;border:1px solid #d7a847;border-radius:2px;background:#fff8e7;box-shadow:0 1px 2px #06120f}
+.dealer-deck i:after{content:"♠";display:block;color:#244239;font:700 8px/15px Georgia,serif;text-align:center}
+.dealer-deck i:nth-child(1){transform:rotate(-22deg);left:1px;top:3px}
+.dealer-deck i:nth-child(2){transform:rotate(19deg);left:9px;top:3px}
+.dealer-deck i:nth-child(3){transform:rotate(0);left:5px;top:0}
+.dealer-crown>b{position:absolute;right:-3px;bottom:-2px;width:11px;height:11px;display:grid;place-items:center;border:1px solid #9e742e;border-radius:50%;background:#152a25;color:#ffd279;font:800 7px/1 system-ui,sans-serif}
+.trump-indicator b{font-size:28px}
