@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const KEY='kitty-nap-web.v2',BUILD_VERSION='7',names0=['You','Milo','Juniper','Pip','Clover'];
+const KEY='kitty-nap-web.v2',BUILD_VERSION='8',names0=['You','Milo','Juniper','Pip','Clover'];
 const SUITS=['clubs','diamonds','hearts','spades'],RANKS=[8,9,10,11,12,13,14];
 const SUIT_GLYPH={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},RANK_GLYPH={8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A'};
 const SUIT_LABEL={clubs:'clubs',diamonds:'diamonds',hearts:'hearts',spades:'spades'};
