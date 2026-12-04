@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const KEY='kitty-nap-web.v2',BUILD_VERSION='13',names0=['You','Milo','Juniper','Pip','Clover'];
+const KEY='kitty-nap-web.v2',BUILD_VERSION='14',names0=['You','Milo','Juniper','Pip','Clover'];
 const SUITS=['clubs','diamonds','hearts','spades'],RANKS=[8,9,10,11,12,13,14];
 const SUIT_GLYPH={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},RANK_GLYPH={8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A'};
 const SUIT_LABEL={clubs:'clubs',diamonds:'diamonds',hearts:'hearts',spades:'spades'};
@@ -91,10 +91,22 @@ function showDecisionBubble(player,text){
 }
 function inspectCost(){return session.doubleOn?2:1}
 function inspect(player){if(!session||session.phase!=='bidding'||session.currentBidder!==player)return false;const p=session.players[player],cost=inspectCost();if(p.hasLooked||p.bankroll<cost||!session.floater)return false;p.bankroll-=cost;session.gamePL[player]-=cost;session.kitty+=cost;p.hasLooked=true;session.opponentEvidence[player].inspections++;if(player===0)trackGameEvent('floater_viewed',{look_cost:cost});session.message=player===0?`You paid ${cost}p to inspect the floater.`:`${p.name} pays ${cost}p to inspect the floater.`;save();return true}
+function bidAnalytics(bid){
+ return {bid_kind:bid.kind, bid_type:bid.title, uses_floater:bid.usesFloater};
+}
 function commitBid(player,bid){
- if(!session||session.phase!=='bidding'||session.currentBidder!==player||!legalBids().some(b=>b.kind===bid.kind&&b.usesFloater===bid.usesFloater))return;
+ if(!session||session.phase!=='bidding'||session.currentBidder!==player)return;
+ const options=legalBids();
+ if(!options.some(option=>option.order===bid.order))return;
+ for(const option of options){
+  if(option.kind==='pass')continue;
+  trackGameEvent('bid_opportunity',{
+   ...bidAnalytics(option), bidder_type:player===0?'human':'bot',
+   bid_selected:option.order===bid.order?'yes':'no'
+  });
+ }
  if(player===0)trackGameEvent(bid.kind==='pass'?'passed':'bid_placed',{
-  bid_kind:bid.kind, uses_floater:bid.usesFloater, is_raise:!!session.currentBid&&bid.kind!=='pass'
+  ...bidAnalytics(bid), is_raise:!!session.currentBid&&bid.kind!=='pass'
  });
  showDecisionBubble(player,bid.kind==='pass'?'Pass':bid.title.replace(/-/g,' '));
  session.bidHistory.push({playerIndex:player,playerName:session.players[player].name,bid,lookedAtFloater:session.players[player].hasLooked});
@@ -105,7 +117,14 @@ function commitBid(player,bid){
  session.currentBidder=(player+1)%5;save();render();pumpBots();
 }
 function finishAuction(){
- if(!session.currentBid){trackGameEvent('hand_completed',{outcome:'all_passed'});session.phase='summary';session.doubleOn=true;session.clearDoubleOnAtNextDeal=false;session.roundResult='No one bid. Double on for the next hand.';session.message=session.roundResult;save();render();return}
+ for(const {playerIndex,bid} of session.bidHistory){
+  if(bid.kind==='pass')continue;
+  trackGameEvent('bid_result',{
+   ...bidAnalytics(bid), bidder_type:playerIndex===0?'human':'bot',
+   auction_result:playerIndex===session.leadingBidder?'bid_won':'overbid'
+  });
+ }
+ if(!session.currentBid){trackGameEvent('hand_completed',{outcome:'all_passed',player_outcome:'all_passed'});session.phase='summary';session.doubleOn=true;session.clearDoubleOnAtNextDeal=false;session.roundResult='No one bid. Double on for the next hand.';session.message=session.roundResult;save();render();return}
  session.winningBid=session.currentBid;session.winningPlayer=session.leadingBidder;session.currentPlayer=session.winningPlayer;session.trickCounts=[0,0,0,0,0];
  session.message=`${session.players[session.winningPlayer].name} won ${session.winningBid.title}.`;
  if(session.winningBid.usesFloater){session.phase='discard';session.message=session.winningPlayer===0?'Choose one card to discard for the floater.':`${session.players[session.winningPlayer].name} is choosing a discard.`;if(session.winningPlayer!==0){save();render();pumpBots();return}}
@@ -146,8 +165,11 @@ function settle(){
  session.clearDoubleOnAtNextDeal=made;session.roundResult=made?`${session.players[winner].name} made ${bid.title} with ${session.trickCounts[winner]} tricks.`:`${session.players[winner].name} missed ${bid.title} with ${session.trickCounts[winner]} tricks.`;
  session.message=session.roundResult;session.phase='summary';session.plHistory.push({handNumber:session.handNumber,values:[...session.gamePL]});
  trackGameEvent('hand_completed',{
-  outcome:made?'contract_made':'contract_missed',bid_kind:bid.kind,
-  uses_floater:bid.usesFloater,bidder_type:winner===0?'human':'bot',
+  outcome:made?'contract_made':'contract_missed',
+  player_outcome:winner===0
+   ? (made?'bid_won_contract_won':'bid_won_contract_lost')
+   : (made?'defense_failed':'defended'),
+  ...bidAnalytics(bid), bidder_type:winner===0?'human':'bot',
   tricks_won:session.trickCounts[winner]
  });
  save();render();animateSettlement(winner,made,bid,before,kittyBefore);
