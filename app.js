@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const KEY='kitty-nap-web.v2',BUILD_VERSION='12',names0=['You','Milo','Juniper','Pip','Clover'];
+const KEY='kitty-nap-web.v2',BUILD_VERSION='13',names0=['You','Milo','Juniper','Pip','Clover'];
 const SUITS=['clubs','diamonds','hearts','spades'],RANKS=[8,9,10,11,12,13,14];
 const SUIT_GLYPH={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},RANK_GLYPH={8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A'};
 const SUIT_LABEL={clubs:'clubs',diamonds:'diamonds',hearts:'hearts',spades:'spades'};
@@ -78,10 +78,7 @@ function positionSpeechBubbles(){
   bubble.style.top=`${window.scrollY+(below?rect.bottom+5:rect.top-43)}px`;
  });
 }
-function if(player===0)trackGameEvent(bid.kind==='pass'?'passed':'bid_placed',{
-  bid_kind:bid.kind, uses_floater:bid.usesFloater, is_raise:!!session.currentBid&&bid.kind!=='pass'
- });
- showDecisionBubble(player,text){
+function showDecisionBubble(player,text){
  if(!speechLayer)return;
  speechLayer.querySelector(`[data-player="${player}"]`)?.remove();
  const bubble=document.createElement('span');
@@ -96,6 +93,9 @@ function inspectCost(){return session.doubleOn?2:1}
 function inspect(player){if(!session||session.phase!=='bidding'||session.currentBidder!==player)return false;const p=session.players[player],cost=inspectCost();if(p.hasLooked||p.bankroll<cost||!session.floater)return false;p.bankroll-=cost;session.gamePL[player]-=cost;session.kitty+=cost;p.hasLooked=true;session.opponentEvidence[player].inspections++;if(player===0)trackGameEvent('floater_viewed',{look_cost:cost});session.message=player===0?`You paid ${cost}p to inspect the floater.`:`${p.name} pays ${cost}p to inspect the floater.`;save();return true}
 function commitBid(player,bid){
  if(!session||session.phase!=='bidding'||session.currentBidder!==player||!legalBids().some(b=>b.kind===bid.kind&&b.usesFloater===bid.usesFloater))return;
+ if(player===0)trackGameEvent(bid.kind==='pass'?'passed':'bid_placed',{
+  bid_kind:bid.kind, uses_floater:bid.usesFloater, is_raise:!!session.currentBid&&bid.kind!=='pass'
+ });
  showDecisionBubble(player,bid.kind==='pass'?'Pass':bid.title.replace(/-/g,' '));
  session.bidHistory.push({playerIndex:player,playerName:session.players[player].name,bid,lookedAtFloater:session.players[player].hasLooked});
  session.opponentEvidence[player].opportunities++;session.opponentEvidence[player].bids+=bid.kind==='pass'?0:1;if(bid.kind==='nap'||bid.kind==='napoleon')session.opponentEvidence[player].napBids++;if(bid.kind!=='pass'&&session.currentBid)session.opponentEvidence[player].overbids++;
