@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const KEY='kitty-nap-web.v2',BUILD_VERSION='10',names0=['You','Milo','Juniper','Pip','Clover'];
+const KEY='kitty-nap-web.v2',BUILD_VERSION='12',names0=['You','Milo','Juniper','Pip','Clover'];
 const SUITS=['clubs','diamonds','hearts','spades'],RANKS=[8,9,10,11,12,13,14];
 const SUIT_GLYPH={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},RANK_GLYPH={8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A'};
 const SUIT_LABEL={clubs:'clubs',diamonds:'diamonds',hearts:'hearts',spades:'spades'};
@@ -36,15 +36,26 @@ function sortHand(hand){
  while(a.length||b.length){if(a.length)out.push(a.shift());if(b.length)out.push(b.shift())}
  return out.flatMap(s=>groups[s]);
 }
+function trackGameEvent(name, details={}){
+ const layer=window.dataLayer;
+ if(!Array.isArray(layer))return;
+ layer.push({
+  event:`kitty_nap_${name}`,
+  game_build:BUILD_VERSION,
+  hand_number:session?.handNumber,
+  double_on:session?.doubleOn,
+  ...details
+ });
+}
 function freshGame(){
  const seed=randomSeed();session={phase:'bidding',handNumber:0,dealer:0,players:configs.map((c,i)=>({name:c.name||names0[i],bankroll:100,hand:[],tricks:0,hasLooked:false})),kitty:0,doubleOn:false,clearDoubleOnAtNextDeal:false,currentBid:null,leadingBidder:null,winningBid:null,winningPlayer:null,currentBidder:0,currentPlayer:0,currentTrick:[],played:Array.from({length:5},()=>[]),voidSuits:Array.from({length:5},()=>[]),winningCardIds:[],trickCounts:[0,0,0,0,0],completed:0,trump:null,bidHistory:[],originalHands:[],floater:null,originalFloater:null,revealedFloater:null,discarded:null,undealt:[],reveal:false,message:'The floater is moving left. Choose your risk carefully.',roundResult:'',gamePL:[0,0,0,0,0],plHistory:[{handNumber:0,values:[0,0,0,0,0]}],formerPlayers:[],botRecords:Array.from({length:5},()=>[]),opponentEvidence:Array.from({length:5},()=>({opportunities:0,bids:0,napBids:0,overbids:0,inspections:0,completedContracts:0,madeContracts:0})),diagnostics:[],seed,rng:seed};
- screen='game';deal();
+ screen='game';trackGameEvent('game_started');deal();
 }
 function deckCards(){return SUITS.flatMap(s=>RANKS.map(r=>newCard(s,r)))}
 function shuffle(deck){for(let i=deck.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}return deck}
 function deal(){
  if(session.clearDoubleOnAtNextDeal){session.doubleOn=false;session.clearDoubleOnAtNextDeal=false}
- session.handNumber++;session.phase='bidding';session.currentBid=null;session.leadingBidder=null;session.winningBid=null;session.winningPlayer=null;
+ session.handNumber++;trackGameEvent('hand_started');session.phase='bidding';session.currentBid=null;session.leadingBidder=null;session.winningBid=null;session.winningPlayer=null;
  session.currentTrick=[];session.voidSuits=Array.from({length:5},()=>[]);session.played=Array.from({length:5},()=>[]);session.winningCardIds=[];session.completed=0;session.trump=null;
  session.bidHistory=[];session.revealedFloater=null;session.discarded=null;session.reveal=false;session.trickCounts=[0,0,0,0,0];session.players.forEach((p,i)=>{p.hand=[];p.tricks=0;p.hasLooked=i===session.dealer;p.bankroll=Math.max(0,p.bankroll-1);session.gamePL[i]--;session.kitty++});
  const deck=shuffle(deckCards());for(let n=0;n<5;n++)for(let i=0;i<5;i++)session.players[i].hand.push(deck.pop());
@@ -67,7 +78,10 @@ function positionSpeechBubbles(){
   bubble.style.top=`${window.scrollY+(below?rect.bottom+5:rect.top-43)}px`;
  });
 }
-function showDecisionBubble(player,text){
+function if(player===0)trackGameEvent(bid.kind==='pass'?'passed':'bid_placed',{
+  bid_kind:bid.kind, uses_floater:bid.usesFloater, is_raise:!!session.currentBid&&bid.kind!=='pass'
+ });
+ showDecisionBubble(player,text){
  if(!speechLayer)return;
  speechLayer.querySelector(`[data-player="${player}"]`)?.remove();
  const bubble=document.createElement('span');
@@ -79,7 +93,7 @@ function showDecisionBubble(player,text){
  setTimeout(()=>bubble.remove(),1650);
 }
 function inspectCost(){return session.doubleOn?2:1}
-function inspect(player){if(!session||session.phase!=='bidding'||session.currentBidder!==player)return false;const p=session.players[player],cost=inspectCost();if(p.hasLooked||p.bankroll<cost||!session.floater)return false;p.bankroll-=cost;session.gamePL[player]-=cost;session.kitty+=cost;p.hasLooked=true;session.opponentEvidence[player].inspections++;session.message=player===0?`You paid ${cost}p to inspect the floater.`:`${p.name} pays ${cost}p to inspect the floater.`;save();return true}
+function inspect(player){if(!session||session.phase!=='bidding'||session.currentBidder!==player)return false;const p=session.players[player],cost=inspectCost();if(p.hasLooked||p.bankroll<cost||!session.floater)return false;p.bankroll-=cost;session.gamePL[player]-=cost;session.kitty+=cost;p.hasLooked=true;session.opponentEvidence[player].inspections++;if(player===0)trackGameEvent('floater_viewed',{look_cost:cost});session.message=player===0?`You paid ${cost}p to inspect the floater.`:`${p.name} pays ${cost}p to inspect the floater.`;save();return true}
 function commitBid(player,bid){
  if(!session||session.phase!=='bidding'||session.currentBidder!==player||!legalBids().some(b=>b.kind===bid.kind&&b.usesFloater===bid.usesFloater))return;
  showDecisionBubble(player,bid.kind==='pass'?'Pass':bid.title.replace(/-/g,' '));
@@ -91,7 +105,7 @@ function commitBid(player,bid){
  session.currentBidder=(player+1)%5;save();render();pumpBots();
 }
 function finishAuction(){
- if(!session.currentBid){session.phase='summary';session.doubleOn=true;session.clearDoubleOnAtNextDeal=false;session.roundResult='No one bid. Double on for the next hand.';session.message=session.roundResult;save();render();return}
+ if(!session.currentBid){trackGameEvent('hand_completed',{outcome:'all_passed'});session.phase='summary';session.doubleOn=true;session.clearDoubleOnAtNextDeal=false;session.roundResult='No one bid. Double on for the next hand.';session.message=session.roundResult;save();render();return}
  session.winningBid=session.currentBid;session.winningPlayer=session.leadingBidder;session.currentPlayer=session.winningPlayer;session.trickCounts=[0,0,0,0,0];
  session.message=`${session.players[session.winningPlayer].name} won ${session.winningBid.title}.`;
  if(session.winningBid.usesFloater){session.phase='discard';session.message=session.winningPlayer===0?'Choose one card to discard for the floater.':`${session.players[session.winningPlayer].name} is choosing a discard.`;if(session.winningPlayer!==0){save();render();pumpBots();return}}
@@ -131,6 +145,11 @@ function settle(){
  if(winner!==0)session.botRecords[winner].unshift({bidTitle:bid.title,kind:bid.kind,usesFloater:bid.usesFloater,made,bankrollDelta:session.players[winner].bankroll-before[winner],date:rec.date});
  session.clearDoubleOnAtNextDeal=made;session.roundResult=made?`${session.players[winner].name} made ${bid.title} with ${session.trickCounts[winner]} tricks.`:`${session.players[winner].name} missed ${bid.title} with ${session.trickCounts[winner]} tricks.`;
  session.message=session.roundResult;session.phase='summary';session.plHistory.push({handNumber:session.handNumber,values:[...session.gamePL]});
+ trackGameEvent('hand_completed',{
+  outcome:made?'contract_made':'contract_missed',bid_kind:bid.kind,
+  uses_floater:bid.usesFloater,bidder_type:winner===0?'human':'bot',
+  tricks_won:session.trickCounts[winner]
+ });
  save();render();animateSettlement(winner,made,bid,before,kittyBefore);
 }
 function estimateChance(i,bid){const hand=session.originalHands[i]||session.players[i].hand;let high=hand.filter(c=>c.rank>=11).length,suits={};hand.forEach(c=>suits[c.suit]=(suits[c.suit]||0)+1);let max=Math.max(0,...Object.values(suits)),base=.28+high*.08+Math.max(0,max-2)*.07- Math.max(0,bid.tricks-3)*.11;return Math.max(.08,Math.min(.94,base+(bid.usesFloater&&session.players[i].hasLooked?.08:0)))}
@@ -233,7 +252,7 @@ function outcomeBreakdown(records){const kinds=['three','four','nap','napoleon']
 function statsModal(){const wins=handRecords.filter(r=>r.bidderIndex===0&&r.made).length,net=handRecords.reduce((n,r)=>n+r.bankrollDelta,0),read=handRecords.filter(r=>r.bidderIndex===0).map(r=>r.estimatedChance),avg=read.length?Math.round(read.reduce((a,b)=>a+b,0)/read.length*100):0,records=handRecords.slice(0,25);return `<div class="modal-backdrop"><section class="modal stats-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal-header"><div><div class="section-kicker">YOUR TABLE RECORD</div><h2 id="modal-title">Your record</h2></div><button class="done-button" data-action="close-modal">Done</button></header><div class="modal-content"><section class="record-hero"><div class="section-kicker">ROUND WIN RATE</div><b class="win-rate">${pct(wins,session?.handNumber||0)}<small>%</small></b><div class="hero-stats"><span><b>HANDS</b>${session?.handNumber||0}</span><span><b>NET</b>${signed(net)}</span><span><b>AVG READ</b>${avg}%</span></div></section><section class="record-section"><div class="section-title"><div><span class="section-kicker">RECENT HANDS</span><h3>At the table</h3></div></div>${records.length?`${(expandedRecent?records:records.slice(0,1)).map(recentRow).join('')}${records.length>1?`<button class="text-action" data-action="toggle-recent">${expandedRecent?'Show less':'Show recent hands'}</button>`:''}`:'<div class="empty-state">No completed contracts yet.</div>'}</section><section class="record-section"><div class="section-title"><div><span class="section-kicker">TABLE TRAJECTORY</span><h3>Profit / loss by hand</h3></div></div>${lineGraph()}</section><section class="record-section"><div class="section-title"><div><span class="section-kicker">BID BREAKDOWN</span><h3>Your success by contract</h3></div></div>${handRecords.some(r=>r.bidderIndex===0)?breakdownTable(handRecords):'<div class="empty-state">You have not won a contract yet.</div>'}</section><section class="record-section"><div class="section-title"><div><span class="section-kicker">BID OUTCOMES</span><h3>For and against you</h3></div></div>${handRecords.length?outcomeBreakdown(handRecords):'<div class="empty-state">No bid outcomes to show yet.</div>'}</section><section class="record-section"><div class="section-title"><div><span class="section-kicker">GAME PROFIT / LOSS</span><h3>Since this game began</h3></div></div>${session?session.players.map((p,i)=>`<div class="money-row"><span>${esc(p.name)}</span><b>${signed(session.gamePL[i])}</b></div>`).join(''):'<div class="empty-state">Start a game to track table P/L.</div>'}<p class="muted-note">Cash infusions and original 100p stakes are excluded from game profit.</p></section>${session?.formerPlayers.length?`<section class="record-section"><div class="section-title"><div><span class="section-kicker">FORMER PLAYERS</span><h3>Players who left</h3></div></div>${session.formerPlayers.map(p=>`<div class="money-row"><span>${esc(p.name)} · ${esc(p.skill)}</span><b>${signed(p.profitLoss)}</b></div>`).join('')}</section>`:''}<button class="text-action danger-action" data-action="clear-record">Clear local record</button></div></section></div>`}
 function botModal(){const i=botRecordSeat,records=session.botRecords[i]||[],groups=new Map();records.forEach(r=>{if(!groups.has(r.bidTitle))groups.set(r.bidTitle,[]);groups.get(r.bidTitle).push(r)});const rows=[...groups.entries()].map(([title,rs])=>{const wins=rs.filter(r=>r.made).length;return`<div class="breakdown-row"><span>${esc(title)}</span><b>${wins}/${rs.length}</b><span>${pct(wins,rs.length)}%</span><strong>${signed(rs.reduce((n,r)=>n+r.bankrollDelta,0))}</strong></div>`}).join('');return `<div class="modal-backdrop"><section class="modal bot-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal-header"><div><div class="section-kicker">BOT RECORD</div><h2 id="modal-title">${esc(session.players[i].name)}</h2></div><button class="done-button" data-action="close-modal">Done</button></header><div class="modal-content"><p class="muted-note">Skill · ${esc(configs[i].skill[0].toUpperCase()+configs[i].skill.slice(1))}</p><section class="record-section"><div class="section-title"><div><span class="section-kicker">BID BREAKDOWN</span><h3>Success by contract</h3></div></div>${rows?`<div class="breakdown-list">${rows}</div>`:'<div class="empty-state">This bot has no completed contracts yet.</div>'}</section></div></section></div>`}
 function startNewFromSettings(){cancelBots();session=null;modal=null;screen='welcome';save();render()}
-function actionClick(action,el){switch(action){case'continue':session=store.session;screen='game';modal=null;render();pumpBots();break;case'start-game':configs=configs.map((c,i)=>({...c,name:c.name||names0[i]}));freshGame();break;case'stats':modal='stats';render();break;case'settings':modal='settings';cancelBots();render();break;case'close-modal':modal=null;render();if(screen==='game')pumpBots();break;case'inspect':if(inspect(0)){render();pumpBots()}break;case'discard-floater':replaceCard(0,session.floater);render();pumpBots();break;case'reveal':session.reveal=true;save();render();break;case'next-hand':nextHand();break;case'replenish':replenish();break;case'replace':replaceUnderfunded();break;case'new-title':startNewFromSettings();break;case'start-new-title':startNewFromSettings();break;case'exit-title':exitToTitle();break;case'toggle-recent':expandedRecent=!expandedRecent;render();break;case'clear-record':handRecords=[];save();render();break;case'reset-preset':{const i=+el.dataset.seat,c=configs[i];c.personality=[...PRESETS[c.basePreset].values];save();render();break}case'export-diagnostics':exportDiagnostics();break;}}
+function actionClick(action,el){switch(action){case'continue':session=store.session;trackGameEvent('game_resumed',{game_phase:session.phase});screen='game';modal=null;render();pumpBots();break;case'start-game':configs=configs.map((c,i)=>({...c,name:c.name||names0[i]}));freshGame();break;case'stats':modal='stats';render();break;case'settings':modal='settings';cancelBots();render();break;case'close-modal':modal=null;render();if(screen==='game')pumpBots();break;case'inspect':if(inspect(0)){render();pumpBots()}break;case'discard-floater':replaceCard(0,session.floater);render();pumpBots();break;case'reveal':session.reveal=true;save();render();break;case'next-hand':nextHand();break;case'replenish':replenish();break;case'replace':replaceUnderfunded();break;case'new-title':startNewFromSettings();break;case'start-new-title':startNewFromSettings();break;case'exit-title':exitToTitle();break;case'toggle-recent':expandedRecent=!expandedRecent;render();break;case'clear-record':handRecords=[];save();render();break;case'reset-preset':{const i=+el.dataset.seat,c=configs[i];c.personality=[...PRESETS[c.basePreset].values];save();render();break}case'export-diagnostics':exportDiagnostics();break;}}
 function onClick(e){
  if(modal){
   const button=e.target.closest('.modal button[data-action]');
